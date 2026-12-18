@@ -24,3 +24,11 @@ The project is designed for cloud-only builds. Contributors should need only a G
 - No local Brave/Chromium compilation is required or supported for this project.
 
 **Important:** The automated pipeline is not yet a completed APK builder. The Brave/Termux integration and packaging scripts remain implementation blockers. Current CI scaffolding validates configuration and runner capacity; it does not yet produce an APK.
+
+## Google Colab cloud-build launcher
+
+A Colab launcher is provided at [`colab/Super_Brave_Colab_Launcher.py`](colab/Super_Brave_Colab_Launcher.py). Open the raw Python file, copy its contents into one Google Colab code cell, and run it. It requests a GitHub token privately with `getpass`; use a fine-scoped token with repository access and Actions workflow permission. Do not paste tokens into source code or commit them.
+
+The launcher checks the integration/build scripts before dispatching the GitHub Actions workflow, waits for the cloud run, and downloads the verified APK artifact if one is produced. The build itself runs on the repository's configured GitHub Actions runner, not on the user's laptop and not on Colab's CPU. It does not publish a GitHub Release automatically.
+
+**Current limitation:** the Brave + Termux integration and APK build scripts are not implemented yet. The launcher deliberately stops before dispatch while those scripts contain placeholder/blocked code. Even after implementation, the current workflow resource gate requires at least 8 CPU cores, 32 GB RAM, and 220 GB free disk; the standard GitHub-hosted runner tested so far does not meet those requirements. No APK currently exists. Do not treat a successful preflight as a successful APK build.
