@@ -1,0 +1,20 @@
+# Super Brave — Cloud-Only Build Exclusions
+# Never store upstream source trees, build outputs, or signing keys locally.
+
+upstream/
+third_party/
+src/
+out/
+build/
+.gradle/
+.cxx/
+*.apk
+*.aab
+*.apks
+*.zip
+*.tar.gz
+*.tar.xz
+*.keystore
+*.jks
+local.properties
+.env

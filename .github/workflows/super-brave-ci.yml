@@ -1,0 +1,86 @@
+name: Super Brave Cloud CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'config/**'
+      - 'modules/**'
+      - 'scripts/cloud/**'
+      - '.github/workflows/super-brave-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Resource Feasibility & Preflight Check
+    runs-on: ubuntu-latest
+    outputs:
+      feasible: ${{ steps.check.outputs.feasible }}
+    steps:
+      - name: Checkout Lightweight Integration Repo
+        uses: actions/checkout@v4
+
+      - name: Run Resource & Config Preflight Check
+        id: check
+        run: bash scripts/cloud/preflight_check.sh
+
+  acquire-sources:
+    name: Acquire Pinned Upstream Sources
+    needs: preflight
+    if: needs.preflight.outputs.feasible == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Acquire Pinned Brave & Termux Sources
+        run: bash scripts/cloud/01_acquire_sources.sh
+
+  prepare-dependencies:
+    name: Prepare Cloud Build Dependencies
+    needs: [preflight, acquire-sources]
+    if: needs.preflight.outputs.feasible == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Chromium & Android Dependencies
+        run: bash scripts/cloud/02_prepare_deps.sh
+
+  integrate-and-build:
+    name: Integrate Modules & Compile APK
+    needs: [preflight, prepare-dependencies]
+    if: needs.preflight.outputs.feasible == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Integrate Brave + Termux Modules
+        run: bash scripts/cloud/03_integrate_modules.sh
+      - name: Build & Sign Unified APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash scripts/cloud/04_build_and_package.sh
+
+  package-and-release:
+    name: Publish Verified APK Release
+    needs: [preflight, integrate-and-build]
+    if: needs.preflight.outputs.feasible == 'true' && success()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish Release Placeholder
+        run: echo "Release publishing only executes after verified APK compilation."
+
+  cleanup:
+    name: Cleanup Runner Workspace
+    needs: [preflight]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove Temporary Files & Caches
+        run: bash scripts/cloud/05_cleanup.sh
