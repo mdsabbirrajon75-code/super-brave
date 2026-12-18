@@ -1,86 +1,93 @@
 name: Super Brave Cloud CI
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, 'implementation/**' ]
     paths:
       - 'config/**'
       - 'modules/**'
       - 'scripts/cloud/**'
+      - 'docs/**'
       - '.github/workflows/super-brave-ci.yml'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a GitHub Release only if a verified APK artifact exists
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   preflight:
-    name: Resource Feasibility & Preflight Check
+    name: Resource and configuration preflight
     runs-on: ubuntu-latest
     outputs:
       feasible: ${{ steps.check.outputs.feasible }}
     steps:
-      - name: Checkout Lightweight Integration Repo
-        uses: actions/checkout@v4
-
-      - name: Run Resource & Config Preflight Check
+      - uses: actions/checkout@v4
+      - name: Validate configuration and runner capacity
         id: check
         run: bash scripts/cloud/preflight_check.sh
 
-  acquire-sources:
-    name: Acquire Pinned Upstream Sources
+  cloud-build:
+    name: Acquire, integrate, build and verify in one cloud workspace
     needs: preflight
     if: needs.preflight.outputs.feasible == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Acquire Pinned Brave & Termux Sources
+      - name: Acquire pinned Brave and Termux sources
         run: bash scripts/cloud/01_acquire_sources.sh
-
-  prepare-dependencies:
-    name: Prepare Cloud Build Dependencies
-    needs: [preflight, acquire-sources]
-    if: needs.preflight.outputs.feasible == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Prepare Chromium & Android Dependencies
+      - name: Prepare Chromium and Android dependencies
         run: bash scripts/cloud/02_prepare_deps.sh
-
-  integrate-and-build:
-    name: Integrate Modules & Compile APK
-    needs: [preflight, prepare-dependencies]
-    if: needs.preflight.outputs.feasible == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Integrate Brave + Termux Modules
+      - name: Integrate Brave and custom-prefix Termux
         run: bash scripts/cloud/03_integrate_modules.sh
-      - name: Build & Sign Unified APK
+      - name: Build and verify APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash scripts/cloud/04_build_and_package.sh
+      - name: Upload verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-brave-verified-apk
+          path: ${{ runner.temp }}/super-brave-work/dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Cleanup cloud workspace
+        if: always()
+        run: bash scripts/cloud/05_cleanup.sh
 
-  package-and-release:
-    name: Publish Verified APK Release
-    needs: [preflight, integrate-and-build]
-    if: needs.preflight.outputs.feasible == 'true' && success()
+  publish-release:
+    name: Publish verified APK release
+    needs: [preflight, cloud-build]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.publish_release == true &&
+      needs.preflight.outputs.feasible == 'true' &&
+      needs.cloud-build.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Publish Release Placeholder
-        run: echo "Release publishing only executes after verified APK compilation."
-
-  cleanup:
-    name: Cleanup Runner Workspace
-    needs: [preflight]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Remove Temporary Files & Caches
-        run: bash scripts/cloud/05_cleanup.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: super-brave-verified-apk
+          path: release-assets
+      - name: Confirm APK artifact exists
+        shell: bash
+        run: test -n "$(find release-assets -maxdepth 1 -type f -name '*.apk' -print -quit)"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: super-brave-${{ github.run_number }}
+          name: Super Brave build ${{ github.run_number }}
+          files: release-assets/*.apk
+          generate_release_notes: true

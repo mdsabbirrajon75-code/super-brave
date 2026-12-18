@@ -1,41 +1,54 @@
 {
-  "appName": "Super Brave",
-  "milestone": "1.0-alpha-preflight",
-  "modules": [
-    {
-      "id": "brave-browser",
-      "name": "Brave Browser Module",
-      "primaryInterface": true,
-      "upstreamRef": "braveCore"
-    },
-    {
-      "id": "termux-terminal",
-      "name": "Termux Terminal and Linux Environment Module",
-      "primaryInterface": false,
-      "upstreamRef": "termuxApp"
-    }
-  ],
-  "integrationTargets": {
-    "braveMenuDelegateClass": "org.chromium.chrome.browser.tabbed_mode.BraveTabbedAppMenuPropertiesDelegate",
-    "braveActivityClass": "org.chromium.chrome.browser.app.BraveActivity",
-    "braveApplicationBaseClass": "org.chromium.chrome.browser.BraveApplicationImplBase",
-    "menuItemLabel": "Termux",
-    "menuItemPlacement": "immediately_below_settings",
-    "termuxLauncherGuard": "SplitCompatApplication.isBrowserProcess()"
-  },
-  "androidCompatibility": {
-    "primaryAbi": "arm64-v8a",
-    "chromiumDefaultMinSdk": 29,
-    "chromiumDefaultTargetSdk": 37,
-    "termuxMinSdk": 21,
-    "termuxTargetSdk": 28,
-    "knownSdkBlocker": "Chromium 160 sets default_min_sdk_version=29 while Termux requires targetSdkVersion=28 for W^X execve() in $PREFIX/bin on Android 10+."
-  },
-  "cloudPreflightThresholds": {
-    "minFreeDiskGb": 220,
-    "minRamGb": 32,
-    "minCpuCores": 8,
-    "allowLocalBuild": false,
-    "allowPaidRunnersWithoutApproval": false
-  }
+    "appName":  "Super Brave",
+    "milestone":  "1.0-alpha-preflight",
+    "modules":  [
+                    {
+                        "id":  "brave-browser",
+                        "name":  "Brave Browser Module",
+                        "primaryInterface":  true,
+                        "upstreamRef":  "braveCore"
+                    },
+                    {
+                        "id":  "termux-terminal",
+                        "name":  "Termux Terminal and Linux Environment Module",
+                        "primaryInterface":  false,
+                        "upstreamRef":  "termuxApp"
+                    }
+                ],
+    "integrationTargets":  {
+                               "braveMenuDelegateClass":  "org.chromium.chrome.browser.tabbed_mode.BraveTabbedAppMenuPropertiesDelegate",
+                               "braveActivityClass":  "org.chromium.chrome.browser.app.BraveActivity",
+                               "braveApplicationBaseClass":  "org.chromium.chrome.browser.BraveApplicationImplBase",
+                               "menuItemLabel":  "Termux",
+                               "menuItemPlacement":  "immediately_below_settings",
+                               "termuxLauncherGuard":  "SplitCompatApplication.isBrowserProcess()"
+                           },
+    "androidCompatibility":  {
+                                 "primaryAbi":  "arm64-v8a",
+                                 "chromiumDefaultMinSdk":  29,
+                                 "chromiumDefaultTargetSdk":  37,
+                                 "termuxMinSdk":  21,
+                                 "termuxTargetSdk":  28,
+                                 "knownSdkBlocker":  "Chromium 160 sets default_min_sdk_version=29 while Termux requires targetSdkVersion=28 for W^X execve() in $PREFIX/bin on Android 10+.",
+                                 "executionStrategy":  "EXPERIMENTAL_SYSTEM_LINKER_EXEC",
+                                 "targetSdkPolicy":  "Keep Chromium target SDK; validate native executable compatibility under targetSdk 37. Do not lower target SDK without verified security review."
+                             },
+    "cloudPreflightThresholds":  {
+                                     "minFreeDiskGb":  220,
+                                     "minRamGb":  32,
+                                     "minCpuCores":  8,
+                                     "allowLocalBuild":  false,
+                                     "allowPaidRunnersWithoutApproval":  false
+                                 },
+    "appId":  "com.superbrave.app",
+    "termuxRuntime":  {
+                          "packageName":  "com.superbrave.app",
+                          "prefix":  "/data/data/com.superbrave.app/files/usr",
+                          "home":  "/data/data/com.superbrave.app/files/home",
+                          "bootstrapVariant":  "apt-android-7",
+                          "architecture":  "arm64-v8a",
+                          "packageRepository":  "https://packages.superbrave.app/",
+                          "requiresCustomRebuild":  true,
+                          "allowOfficialComTermuxBinaryPackages":  false
+                      }
 }
